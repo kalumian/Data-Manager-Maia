@@ -1,0 +1,71 @@
+<%# model: OriginsViewModel %>
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold text-slate-900">Origins Manager</h1>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <p class="text-sm text-slate-600">Manage trusted landing page origins. Submissions from unlisted origins are saved with an <strong>Unverified</strong> flag.</p>
+
+        <form action="/Origins/Add" method="post" class="space-y-2">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" name="NewOrigin" id="new-origin-input" value="<%= newOrigin || '' %>" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono text-sm" placeholder="landing.example.com" autocomplete="off" />
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-lg font-medium">Add Origin</button>
+            </div>
+            <p id="origin-preview" class="text-xs text-slate-500 font-mono hidden"></p>
+            <p class="text-xs text-slate-500"><code class="bg-slate-100 px-1 rounded">https://</code> is added automatically if omitted. Trailing slashes are removed on save.</p>
+        </form>
+
+        <% if (!origins || origins.length === 0) { %>
+            <p class="text-sm text-slate-500 italic">No origins configured yet.</p>
+        <% } else { %>
+            <ul class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+                <% origins.forEach(function(origin) { %>
+                    <li class="flex items-center justify-between gap-4 px-4 py-3 bg-white hover:bg-slate-50">
+                        <span class="font-mono text-sm text-slate-700 truncate"><%= origin %></span>
+                        <form action="/Origins/Remove" method="post" class="shrink-0">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="origin" value="<%= origin %>" />
+                            <button type="submit" class="text-sm text-red-600 hover:text-red-800 font-medium">Remove</button>
+                        </form>
+                    </li>
+                <% }); %>
+            </ul>
+        <% } %>
+    </div>
+</div>
+
+<script>
+(function () {
+    var input = document.getElementById('new-origin-input');
+    var preview = document.getElementById('origin-preview');
+    if (!input || !preview) return;
+
+    function normalizeOrigin(value) {
+        value = (value || '').trim();
+        if (!value) return '';
+        if (!/^https?:\/\//i.test(value)) value = 'https://' + value;
+        return value.replace(/\/+$/, '');
+    }
+
+    function updatePreview() {
+        var normalized = normalizeOrigin(input.value);
+        if (!normalized) {
+            preview.classList.add('hidden');
+            preview.textContent = '';
+            return;
+        }
+        preview.textContent = 'Will save as: ' + normalized;
+        preview.classList.remove('hidden');
+    }
+
+    input.addEventListener('input', updatePreview);
+    input.addEventListener('blur', function () {
+        var normalized = normalizeOrigin(input.value);
+        if (normalized) input.value = normalized;
+        updatePreview();
+    });
+})();
+</script>

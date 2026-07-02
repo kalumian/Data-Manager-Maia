@@ -1,0 +1,244 @@
+<%# model: FlexSchemaViewModel %>
+<%#
+  Expected locals:
+  schema, activeTable, displayColumns, discoveredFields, previewRows,
+  fieldsJson, columnsJson (pre-serialized JSON strings)
+  Or pass discoveredFields/activeTable and fieldsJson/columnsJson from route handler.
+%>
+<%
+  const table = activeTable;
+  const isActive = schema.activeTableId === table.id;
+%>
+
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold text-slate-900">Flex Table Constructor</h1>
+        <form action="/FlexSchema/RefreshFields" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="tableId" value="<%= table.id %>" />
+            <button type="submit" class="text-sm px-4 py-2 border border-slate-300 rounded-lg bg-white hover:bg-slate-50">Refresh Fields</button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <aside class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+            <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Tables</h2>
+            <ul class="space-y-1">
+                <% schema.tables.forEach(function(t) { %>
+                    <% const selected = t.id === table.id; %>
+                    <li>
+                        <a href="/FlexSchema?tableId=<%= encodeURIComponent(t.id) %>"
+                           class="block px-3 py-2 rounded-lg text-sm <%= selected ? 'bg-blue-50 text-blue-700 font-medium border border-blue-200' : 'hover:bg-slate-50 text-slate-700' %>">
+                            <%= t.name %><%= schema.activeTableId === t.id ? ' (active)' : '' %>
+                        </a>
+                    </li>
+                <% }); %>
+            </ul>
+            <form action="/FlexSchema/CreateTable" method="post" class="flex gap-2 pt-2 border-t border-slate-100">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input name="name" type="text" placeholder="New table name" class="flex-1 border border-slate-300 rounded-lg px-2 py-1.5 text-sm" />
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-sm">+</button>
+            </form>
+            <% if (schema.tables.length > 1) { %>
+                <form action="/FlexSchema/DeleteTable" method="post" onsubmit="return confirm('Delete this table?');">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="tableId" value="<%= table.id %>" />
+                    <button type="submit" class="w-full text-sm text-red-600 hover:text-red-800 py-1">Delete current table</button>
+                </form>
+            <% } %>
+            <% if (!isActive) { %>
+                <form action="/FlexSchema/SetActive" method="post">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="tableId" value="<%= table.id %>" />
+                    <button type="submit" class="w-full text-sm bg-slate-800 hover:bg-slate-900 text-white py-2 rounded-lg">Set as active</button>
+                </form>
+            <% } %>
+        </aside>
+
+        <div class="lg:col-span-3 space-y-6">
+            <form action="/FlexSchema/SaveTable" method="post" id="save-table-form" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="TableId" value="<%= table.id %>" />
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Table name</label>
+                        <input name="Name" value="<%= table.name %>" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="border border-slate-200 rounded-lg p-4 space-y-3">
+                    <h3 class="text-sm font-semibold text-slate-700">Filters (applied in Explorer &amp; Excel)</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">Source contains</label>
+                            <input name="Filters.SourceContains" value="<%= table.filters.sourceContains || '' %>" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="e.g. landing" />
+                        </div>
+                        <div class="flex items-end pb-2">
+                            <label class="inline-flex items-center gap-2 text-sm">
+                                <input type="checkbox" name="Filters.VerifiedOnly" value="true" class="rounded border-slate-300" <%= table.filters.verifiedOnly ? 'checked' : '' %> />
+                                Verified origins only
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">From (UTC)</label>
+                            <input type="datetime-local" name="Filters.FromUtc" value="<%= table.filters.fromUtc || '' %>" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">To (UTC)</label>
+                            <input type="datetime-local" name="Filters.ToUtc" value="<%= table.filters.toUtc || '' %>" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-slate-700">Columns</h3>
+                        <button type="button" id="add-column-btn" class="text-sm text-blue-600 hover:text-blue-800 font-medium">+ Add column</button>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">Multiple paths on one column split into separate sub-columns in Explorer and Excel (e.g. Name · name, Name · email).</p>
+                    <div id="columns-container" class="space-y-4"></div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg font-medium">Save table</button>
+                </div>
+            </form>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h3 class="text-sm font-semibold text-slate-700 mb-3">Preview (last 3 matching rows)</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-slate-800 text-white">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Source</th>
+                                <th class="px-3 py-2 text-left">Contact</th>
+                                <% displayColumns.forEach(function(col) { %>
+                                    <th class="px-3 py-2 text-left whitespace-nowrap"><%= col.header %></th>
+                                <% }); %>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (!previewRows || previewRows.length === 0) { %>
+                                <tr><td colspan="<%= 2 + displayColumns.length %>" class="px-4 py-6 text-center text-slate-500 italic">No matching submissions.</td></tr>
+                            <% } else { %>
+                                <% previewRows.forEach(function(row) { %>
+                                    <tr class="border-t border-slate-100">
+                                        <td class="px-3 py-2 font-mono text-xs"><%= row.source %></td>
+                                        <td class="px-3 py-2"><%= row.primaryContact && row.primaryContact.trim() ? row.primaryContact : '—' %></td>
+                                        <% displayColumns.forEach(function(col) { %>
+                                            <td class="px-3 py-2"><%= (row.flexValues && row.flexValues[col.key]) || '—' %></td>
+                                        <% }); %>
+                                    </tr>
+                                <% }); %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h3 class="text-sm font-semibold text-slate-700 mb-3">Discovered fields (<%= discoveredFields.length %>)</h3>
+                <input type="search" id="field-search" placeholder="Search paths..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-3" />
+                <div id="field-list" class="max-h-48 overflow-y-auto text-xs font-mono space-y-1"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.default.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script type="application/json" id="discovered-fields-data"><%- fieldsJson %></script>
+<script type="application/json" id="initial-columns-data"><%- columnsJson %></script>
+<script>
+(function () {
+    var discoveredFields = JSON.parse(document.getElementById('discovered-fields-data').textContent);
+    var initialColumns = JSON.parse(document.getElementById('initial-columns-data').textContent);
+    var container = document.getElementById('columns-container');
+    var columnIndex = 0;
+    var pathSelectInstances = [];
+
+    function buildFieldOptions(selectedPaths) {
+        selectedPaths = selectedPaths || [];
+        return discoveredFields.map(function (f) {
+            var sel = selectedPaths.indexOf(f.value) >= 0 ? ' selected' : '';
+            return '<option value="' + escapeAttr(f.value) + '"' + sel + '>' + escapeHtml(f.text) + '</option>';
+        }).join('');
+    }
+
+    function escapeAttr(s) { return String(s).replace(/"/g, '&quot;'); }
+    function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+    function addColumn(label, paths) {
+        var idx = columnIndex++;
+        var row = document.createElement('div');
+        row.className = 'border border-slate-200 rounded-lg p-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-start column-row';
+        row.dataset.index = idx;
+        row.innerHTML =
+            '<div class="md:col-span-3">' +
+                '<label class="block text-xs text-slate-500 mb-1">Label</label>' +
+                '<input name="Columns[' + idx + '].Label" value="' + escapeAttr(label || '') + '" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Column label" />' +
+            '</div>' +
+            '<div class="md:col-span-8">' +
+                '<label class="block text-xs text-slate-500 mb-1">JSON paths (multi-select)</label>' +
+                '<select multiple class="path-select w-full" name="Columns[' + idx + '].JsonPaths">' + buildFieldOptions(paths || []) + '</select>' +
+            '</div>' +
+            '<div class="md:col-span-1 flex md:justify-end pt-6">' +
+                '<button type="button" class="remove-column text-red-600 hover:text-red-800 text-sm">Remove</button>' +
+            '</div>';
+        container.appendChild(row);
+
+        var selectEl = row.querySelector('.path-select');
+        var ts = new TomSelect(selectEl, {
+            plugins: ['remove_button'],
+            maxOptions: 500,
+            placeholder: 'Select paths...'
+        });
+        pathSelectInstances.push(ts);
+
+        row.querySelector('.remove-column').addEventListener('click', function () {
+            ts.destroy();
+            row.remove();
+            reindexColumns();
+        });
+    }
+
+    function reindexColumns() {
+        pathSelectInstances = [];
+        var rows = container.querySelectorAll('.column-row');
+        rows.forEach(function (row, i) {
+            row.dataset.index = i;
+            var labelInput = row.querySelector('input[type="text"]');
+            labelInput.name = 'Columns[' + i + '].Label';
+            var select = row.querySelector('.path-select');
+            var values = Array.from(select.selectedOptions).map(function (o) { return o.value; });
+            select.name = 'Columns[' + i + '].JsonPaths';
+            if (select.tomselect) select.tomselect.destroy();
+            select.innerHTML = buildFieldOptions(values);
+            var ts = new TomSelect(select, { plugins: ['remove_button'], maxOptions: 500, placeholder: 'Select paths...' });
+            pathSelectInstances.push(ts);
+        });
+        columnIndex = rows.length;
+    }
+
+    document.getElementById('add-column-btn').addEventListener('click', function () { addColumn('', []); });
+
+    if (initialColumns.length === 0) addColumn('', []);
+    else initialColumns.forEach(function (c) { addColumn(c.label, c.paths); });
+
+    var fieldList = document.getElementById('field-list');
+    function renderFieldList(filter) {
+        filter = (filter || '').toLowerCase();
+        fieldList.innerHTML = discoveredFields
+            .filter(function (f) { return !filter || f.value.toLowerCase().indexOf(filter) >= 0; })
+            .slice(0, 200)
+            .map(function (f) {
+                return '<div class="flex justify-between gap-2 py-0.5 border-b border-slate-50">' +
+                    '<span class="text-slate-700">' + escapeHtml(f.value) + '</span>' +
+                    '<span class="text-slate-400 shrink-0">' + f.text.split('(').pop() + '</span></div>';
+            }).join('') || '<div class="text-slate-500 italic">No fields found. Submit data or click Refresh.</div>';
+    }
+    renderFieldList('');
+    document.getElementById('field-search').addEventListener('input', function (e) { renderFieldList(e.target.value); });
+})();
+</script>

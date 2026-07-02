@@ -1,0 +1,249 @@
+<%# model: SubmissionExplorerViewModel %>
+<%# rowPreviewsJson: pre-serialized JSON array for delete dialog %>
+
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-4">
+            <h1 class="text-2xl font-bold text-slate-900">Data Explorer</h1>
+            <form method="get" action="/Submissions" class="flex items-center gap-2">
+                <label class="text-sm text-slate-600">Table view</label>
+                <select name="tableId" onchange="this.form.submit()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white min-w-[160px]">
+                    <% tables.forEach(function(t) { %>
+                        <option value="<%= t.id %>" <%= t.id === activeTableId ? 'selected="selected"' : '' %>><%= t.name %></option>
+                    <% }); %>
+                </select>
+                <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="pageSize" value="<%= pageSize %>" />
+            </form>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" id="toggle-verified-col" class="rounded border-slate-300" checked="checked" />
+                Show Verified
+            </label>
+            <a href="/Export/Excel?tableId=<%= encodeURIComponent(activeTableId) %>"
+               class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm">
+                Export <%= activeTableName %> to Excel
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-800 text-white">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">Timestamp</th>
+                        <th class="px-4 py-3 text-left font-semibold">Source</th>
+                        <th class="verified-col px-4 py-3 text-left font-semibold">Verified</th>
+                        <th class="px-4 py-3 text-left font-semibold">Primary Contact</th>
+                        <% columns.forEach(function(col) { %>
+                            <th class="px-4 py-3 text-left font-semibold whitespace-nowrap"><%= col.header %></th>
+                        <% }); %>
+                        <th class="px-4 py-3 text-left font-semibold w-20"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (!rows || rows.length === 0) { %>
+                        <tr>
+                            <td colspan="<%= 5 + columns.length %>" class="px-4 py-10 text-center text-slate-500">
+                                No submissions match this table's filters.
+                            </td>
+                        </tr>
+                    <% } else { %>
+                        <% rows.forEach(function(row, index) { %>
+                            <tr class="<%= index % 2 === 0 ? 'bg-white' : 'bg-slate-50' %> hover:bg-blue-50 transition">
+                                <td class="px-4 py-3 border-t border-slate-100 whitespace-nowrap text-slate-600"><%= row.createdAtFormatted %></td>
+                                <td class="px-4 py-3 border-t border-slate-100 font-mono text-xs"><%= row.source %></td>
+                                <td class="verified-col px-4 py-3 border-t border-slate-100">
+                                    <% if (row.isVerifiedOrigin) { %>
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium">Verified</span>
+                                    <% } else { %>
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">Unverified</span>
+                                    <% } %>
+                                </td>
+                                <td class="px-4 py-3 border-t border-slate-100"><%= row.primaryContact && row.primaryContact.trim() ? row.primaryContact : '—' %></td>
+                                <% columns.forEach(function(col) { %>
+                                    <% const cellValue = row.flexValues && row.flexValues[col.key]; %>
+                                    <td class="px-4 py-3 border-t border-slate-100 max-w-xs truncate" title="<%= cellValue || '' %>">
+                                        <%= cellValue || '—' %>
+                                    </td>
+                                <% }); %>
+                                <td class="px-4 py-3 border-t border-slate-100 whitespace-nowrap">
+                                    <a href="/Submissions/Details/<%= row.id %>" class="text-blue-600 hover:text-blue-800 font-medium text-sm">View</a>
+                                    <button type="button"
+                                            class="delete-row-btn ml-3 text-red-600 hover:text-red-800 font-medium text-sm"
+                                            data-row-id="<%= row.id %>">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-slate-200 bg-slate-50">
+            <div class="text-sm text-slate-600">
+                <strong><%= activeTableName %></strong> · Page <strong><%= page %></strong> of <strong><%= Math.max(1, totalPages) %></strong>
+                · <strong><%= totalCount %></strong> matching
+            </div>
+            <div class="flex items-center gap-2">
+                <% if (page > 1) { %>
+                    <a href="/Submissions?tableId=<%= encodeURIComponent(activeTableId) %>&page=<%= page - 1 %>&pageSize=<%= pageSize %>"
+                       class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white hover:bg-slate-100 text-sm">Previous</a>
+                <% } %>
+                <% if (page < totalPages) { %>
+                    <a href="/Submissions?tableId=<%= encodeURIComponent(activeTableId) %>&page=<%= page + 1 %>&pageSize=<%= pageSize %>"
+                       class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white hover:bg-slate-100 text-sm">Next</a>
+                <% } %>
+                <form method="get" action="/Submissions" class="flex items-center gap-2 ml-2">
+                    <input type="hidden" name="tableId" value="<%= activeTableId %>" />
+                    <label class="text-sm text-slate-600">Size</label>
+                    <select name="pageSize" onchange="this.form.submit()" class="border border-slate-300 rounded-lg px-2 py-1 text-sm bg-white">
+                        <% [10, 25, 50, 100].forEach(function(size) { %>
+                            <option value="<%= size %>" <%= pageSize === size ? 'selected="selected"' : '' %>><%= size %></option>
+                        <% }); %>
+                    </select>
+                    <input type="hidden" name="page" value="1" />
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="delete-row-dialog" class="hidden fixed inset-0 z-50" aria-modal="true" role="dialog" aria-labelledby="delete-row-title">
+    <div id="delete-row-backdrop" class="absolute inset-0 bg-slate-900/60"></div>
+    <div class="relative min-h-full flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-200">
+                <h2 id="delete-row-title" class="text-lg font-bold text-slate-900">Confirm deletion</h2>
+                <p class="text-sm text-slate-500 mt-1">Review the original submission below before deleting.</p>
+            </div>
+            <div class="px-6 py-4 overflow-y-auto space-y-4 flex-1">
+                <div class="rounded-lg border border-slate-200 overflow-hidden">
+                    <table class="min-w-full text-sm">
+                        <tbody id="delete-row-summary" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div>
+                    <p class="text-xs uppercase tracking-wide text-slate-500 mb-2 font-semibold">Original JSON payload</p>
+                    <pre id="delete-row-json" class="json-block bg-slate-900 text-emerald-300 p-4 rounded-lg m-0 max-h-64 overflow-auto text-xs"></pre>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-3">
+                <button type="button" id="delete-row-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-sm font-medium text-slate-700">
+                    Cancel
+                </button>
+                <form action="/Submissions/Delete" method="post" id="delete-row-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="id" id="delete-row-id" />
+                    <input type="hidden" name="tableId" value="<%= activeTableId %>" />
+                    <input type="hidden" name="page" value="<%= page %>" />
+                    <input type="hidden" name="pageSize" value="<%= pageSize %>" />
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium">
+                        Delete submission
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var storageKey = 'misbar-explorer-show-verified';
+    var toggle = document.getElementById('toggle-verified-col');
+    if (toggle) {
+        function apply(show) {
+            document.querySelectorAll('.verified-col').forEach(function (el) {
+                el.classList.toggle('hidden', !show);
+            });
+            toggle.checked = show;
+        }
+
+        var saved = localStorage.getItem(storageKey);
+        apply(saved === null ? true : saved === '1');
+
+        toggle.addEventListener('change', function () {
+            var show = toggle.checked;
+            localStorage.setItem(storageKey, show ? '1' : '0');
+            apply(show);
+        });
+    }
+
+    var rowPreviews = <%- rowPreviewsJson %>;
+    var previewById = {};
+    rowPreviews.forEach(function (row) {
+        previewById[row.Id] = row;
+    });
+
+    var dialog = document.getElementById('delete-row-dialog');
+    var backdrop = document.getElementById('delete-row-backdrop');
+    var cancelBtn = document.getElementById('delete-row-cancel');
+    var summaryEl = document.getElementById('delete-row-summary');
+    var jsonEl = document.getElementById('delete-row-json');
+    var idInput = document.getElementById('delete-row-id');
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function addSummaryRow(label, value) {
+        var tr = document.createElement('tr');
+        tr.className = 'bg-white';
+        tr.innerHTML =
+            '<th class="px-4 py-2 text-left font-medium text-slate-500 whitespace-nowrap w-40 align-top">' + escapeHtml(label) + '</th>' +
+            '<td class="px-4 py-2 text-slate-800 break-all">' + escapeHtml(value) + '</td>';
+        summaryEl.appendChild(tr);
+    }
+
+    function openDeleteDialog(rowId) {
+        var row = previewById[rowId];
+        if (!row) return;
+
+        summaryEl.innerHTML = '';
+        addSummaryRow('Timestamp', row.timestamp);
+        addSummaryRow('Source', row.Source);
+        addSummaryRow('Verified', row.verified);
+        addSummaryRow('Primary Contact', row.primaryContact);
+
+        Object.keys(row.flexValues || {}).forEach(function (key) {
+            addSummaryRow(key, row.flexValues[key]);
+        });
+
+        jsonEl.textContent = row.FormattedJson;
+        idInput.value = rowId;
+        dialog.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeDeleteDialog() {
+        dialog.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        summaryEl.innerHTML = '';
+        jsonEl.textContent = '';
+        idInput.value = '';
+    }
+
+    document.querySelectorAll('.delete-row-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openDeleteDialog(btn.getAttribute('data-row-id'));
+        });
+    });
+
+    cancelBtn.addEventListener('click', closeDeleteDialog);
+    backdrop.addEventListener('click', closeDeleteDialog);
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !dialog.classList.contains('hidden')) {
+            closeDeleteDialog();
+        }
+    });
+})();
+</script>

@@ -1,0 +1,42 @@
+<%# model: LoginViewModel %>
+<%# layout: layout (isAuthenticated: false) %>
+
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+        <div class="flex items-center gap-3 mb-6">
+            <div class="text-3xl font-black text-blue-600">//</div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-900">Misbar</h1>
+                <p class="text-sm text-slate-500">مسبار — Secure dashboard login</p>
+            </div>
+        </div>
+
+        <form action="/Account/Login" method="post" class="space-y-4">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="ReturnUrl" value="<%= returnUrl || '' %>" />
+            <% if (typeof errors !== 'undefined' && errors.length) { %>
+                <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 space-y-1">
+                    <% errors.forEach(function(msg) { %>
+                        <div><%= msg %></div>
+                    <% }); %>
+                </div>
+            <% } %>
+
+            <div>
+                <label for="Username" class="block text-sm font-medium mb-1">Username</label>
+                <input type="text" id="Username" name="Username" value="<%= username || '' %>" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" autofocus />
+            </div>
+
+            <div>
+                <label for="Password" class="block text-sm font-medium mb-1">Password</label>
+                <input type="password" id="Password" name="Password" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition">Sign In</button>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.20.0/jquery.validate.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validation-unobtrusive/4.0.0/jquery.validate.unobtrusive.min.js"></script>

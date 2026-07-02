@@ -1,0 +1,29 @@
+<%# model: DashboardViewModel %>
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold text-slate-900">Dashboard Overview</h1>
+        <span class="text-sm px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">Live</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
+            <p class="text-sm text-slate-500">Total Hooks Captured</p>
+            <p class="text-3xl font-bold text-blue-600 mt-2"><%= Number(totalSubmissions).toLocaleString() %></p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
+            <p class="text-sm text-slate-500">Active Ingestion Sources</p>
+            <p class="text-3xl font-bold text-emerald-600 mt-2"><%= Number(activeSources).toLocaleString() %></p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
+            <p class="text-sm text-slate-500">System Warnings</p>
+            <p class="text-3xl font-bold text-amber-600 mt-2"><%= Number(systemWarnings).toLocaleString() %></p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
+        <h2 class="font-semibold text-lg mb-2">Ingestion Status</h2>
+        <p class="text-slate-600 text-sm">Background queue is active. Submissions are persisted asynchronously with hash-based deduplication.</p>
+        <p class="text-xs text-slate-400 mt-2">Last checked: <%= lastCheckedFormatted %></p>
+    </div>
+</div>
